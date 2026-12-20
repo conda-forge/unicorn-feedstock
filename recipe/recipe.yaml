@@ -1,0 +1,124 @@
+schema_version: 1
+
+context:
+  version: "2.1.4"
+
+recipe:
+  name: unicorn-split
+  version: ${{ version }}
+
+source:
+  url: https://github.com/unicorn-engine/unicorn/archive/${{ version | replace("rc", "-rc") }}.tar.gz
+  sha256: ea8863f095a0136388694e5a6063afd9bb7650e30243dd6251af59c5ce5601f4
+  target_directory: source
+
+build:
+  number: 3
+
+outputs:
+  - package:
+      name: unicorn
+    build:
+      script: build
+      dynamic_linking:
+        overlinking_behavior: error
+    requirements:
+      build:
+        - ${{ compiler('c') }}
+        - ${{ stdlib('c') }}
+        - pkgconf
+        - cmake
+        - if: unix
+          then: make
+        - if: win
+          then: ninja
+      run_exports:
+        - ${{ pin_subpackage('unicorn', upper_bound='x.x.x') }}
+    tests:
+      - package_contents:
+          lib:
+            - unicorn
+          include:
+            - unicorn/unicorn.h
+      - if: unix
+        then:
+          package_contents:
+            strict: true
+            files:
+              - include/unicorn/*.h
+              - lib/libunicorn.*
+              - lib/pkgconfig/unicorn.pc
+      - script:
+          - pkg-config --exact-version=${{ version }} unicorn
+        requirements:
+          run:
+            - pkgconf
+
+  - package:
+      name: python-unicorn
+    build:
+      script: build_python_bindings
+    requirements:
+      build:
+        - if: build_platform != target_platform
+          then:
+            - python
+            - cross-python_${{ target_platform }}
+      host:
+        - ${{ pin_subpackage('unicorn', exact=True) }}
+        - pip
+        - python
+        - setuptools
+        - setuptools-scm
+      run:
+        - python
+        - ${{ pin_subpackage('unicorn', exact=True) }}
+    tests:
+      - python:
+          imports:
+            - unicorn
+          pip_check: true
+      - files:
+          recipe:
+            - tests/test_emulate.py
+        script:
+          - python -c "from importlib.metadata import version; assert version('unicorn') == '${{ version }}'"
+          - python tests/test_emulate.py
+        requirements:
+          run:
+            - python
+
+about:
+  homepage: https://www.unicorn-engine.org/
+  repository: https://github.com/unicorn-engine/unicorn
+  documentation: https://www.unicorn-engine.org/docs/
+  license: LGPL-2.0-only AND GPL-2.0-only AND GPL-2.0-or-later
+  license_file:
+    - source/COPYING
+    - source/COPYING_GLIB
+    - source/COPYING.LGPL2
+    - source/qemu/LICENSE
+  summary: Unicorn CPU emulator framework (ARM, AArch64, M68K, Mips, Sparc, X86)
+  description: |
+    Unicorn is a lightweight, multi-platform, multi-architecture CPU emulator framework
+    based on [QEMU](http://qemu.org).
+
+    Unicorn offers some unparalleled features:
+
+    - Multi-architecture: ARM, ARM64 (ARMv8), M68K, MIPS, SPARC, and X86 (16, 32, 64-bit)
+    - Clean/simple/lightweight/intuitive architecture-neutral API
+    - Implemented in pure C language, with bindings for Crystal, Clojure, Visual Basic, Perl,
+      Rust, Ruby, Python, Java, .NET, Go, Delphi/Free Pascal, Haskell, Pharo, and Lua.
+    - Native support for Windows & *nix (with Mac OSX, Linux, *BSD & Solaris confirmed)
+    - High performance via Just-In-Time compilation
+    - Support for fine-grained instrumentation at various levels
+    - Thread-safety by design
+    - Distributed under free software license GPLv2
+
+extra:
+  feedstock-name: unicorn
+  recipe-maintainers:
+    - chrisburr
+    - pavelzw
+    - "0xbe7a"
+    - GZTimeWalker

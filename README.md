@@ -28,7 +28,6 @@ Unicorn offers some unparalleled features:
 - Thread-safety by design
 - Distributed under free software license GPLv2
 
-
 Current build status
 ====================
 
